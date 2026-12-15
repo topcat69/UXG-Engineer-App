@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { JobsTable, type JobRow } from "../jobs/jobs-table";
 import { CreateSlaForm } from "./create-sla-form";
 
@@ -15,7 +16,7 @@ const PAGE_SIZE = 50;
 export default async function SlaJobsPage() {
   const supabase = await createClient();
 
-  const [{ data: jobs, count, error }, { data: clients }, { data: sites }, { data: fixtureTypes }, { data: engineers }, { data: jobSheets }] =
+  const [{ data: jobs, count, error }, { data: clients }, sites, { data: fixtureTypes }, { data: engineers }, { data: jobSheets }] =
     await Promise.all([
       supabase
         .from("jobs")
@@ -27,7 +28,7 @@ export default async function SlaJobsPage() {
         .order("created_at", { ascending: false })
         .range(0, PAGE_SIZE - 1),
       supabase.from("clients").select("id, name").order("name"),
-      supabase.from("sites").select("id, name, client_id").order("name"),
+      fetchAllSites(supabase),
       supabase.from("client_sla_fixture_types").select("id, name, client_id").order("name"),
       supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
       // Same "not already linked elsewhere" pool the New Job form offers.
@@ -50,7 +51,7 @@ export default async function SlaJobsPage() {
         <span className="text-muted-foreground text-sm">{count ?? 0} total</span>
       </div>
 
-      <CreateSlaForm clients={clients ?? []} sites={sites ?? []} fixtureTypes={fixtureTypes ?? []} jobSheets={jobSheets ?? []} />
+      <CreateSlaForm clients={clients ?? []} sites={sites} fixtureTypes={fixtureTypes ?? []} jobSheets={jobSheets ?? []} />
 
       <JobsTable jobs={(jobs ?? []) as unknown as JobRow[]} engineers={engineers ?? []} />
     </div>

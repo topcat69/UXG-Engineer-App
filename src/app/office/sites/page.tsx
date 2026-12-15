@@ -24,17 +24,36 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
 
   const supabase = await createClient();
 
-  let sitesQuery = supabase.from("sites").select("*").order("name");
-  if (clientId) sitesQuery = sitesQuery.eq("client_id", clientId);
-  if (q) {
-    const like = `%${q}%`;
-    sitesQuery = sitesQuery.or(
-      `name.ilike.${like},store_id.ilike.${like},address_line1.ilike.${like},town.ilike.${like},postcode.ilike.${like}`,
-    );
+  // Unfiltered, this can be the full 1000+ sites on file — PostgREST caps
+  // a plain .select() at 1000 rows with no error, so an unranged query
+  // here would silently drop whichever sites sorted past the cap from the
+  // browse view (same bug class as fetch-all-sites.ts, but this page
+  // needs every column, not that helper's narrow id/name/client_id
+  // shape, and has its own search/client filters to preserve) — paginate
+  // through .range() instead of trusting one query to return everything.
+  // A filtered query is naturally small (one customer's sites, or a
+  // handful of search matches) and never gets near the cap, but looping
+  // either way keeps this one code path rather than two.
+  function buildSitesQuery(from: number, to: number) {
+    let query = supabase.from("sites").select("*").order("name").range(from, to);
+    if (clientId) query = query.eq("client_id", clientId);
+    if (q) {
+      const like = `%${q}%`;
+      query = query.or(`name.ilike.${like},store_id.ilike.${like},address_line1.ilike.${like},town.ilike.${like},postcode.ilike.${like}`);
+    }
+    return query;
   }
 
-  const [{ data: sites }, { data: jobs }, { data: clients }] = await Promise.all([
-    sitesQuery,
+  const SITES_PAGE_SIZE = 1000;
+  const sites: NonNullable<Awaited<ReturnType<typeof buildSitesQuery>>["data"]> = [];
+  for (let from = 0; ; from += SITES_PAGE_SIZE) {
+    const { data, error } = await buildSitesQuery(from, from + SITES_PAGE_SIZE - 1);
+    if (error) break;
+    sites.push(...(data ?? []));
+    if (!data || data.length < SITES_PAGE_SIZE) break;
+  }
+
+  const [{ data: jobs }, { data: clients }] = await Promise.all([
     supabase.from("jobs").select("site_id"),
     supabase.from("clients").select("id, name").order("name"),
   ]);
@@ -96,9 +115,9 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
         )}
       </form>
 
-      <p className="text-muted-foreground text-sm">{(sites ?? []).length} site(s)</p>
+      <p className="text-muted-foreground text-sm">{sites.length} site(s)</p>
 
-      <SitesManager sites={sites ?? []} jobCounts={Object.fromEntries(jobCounts)} clients={clients ?? []} />
+      <SitesManager sites={sites} jobCounts={Object.fromEntries(jobCounts)} clients={clients ?? []} />
     </div>
   );
 }

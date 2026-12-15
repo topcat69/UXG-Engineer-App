@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { StatTile } from "@/components/office/stat-tile";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { fetchProjectRollupReportData, ALL_JOB_STATUSES, GROUP_BY_OPTIONS, type GroupBy } from "@/lib/reports/project-rollup-data";
 import { JOB_TYPES, JOB_TYPE_LABELS } from "@/lib/forms/job-form";
 import { humanize } from "@/lib/format/text";
@@ -48,10 +49,10 @@ export default async function ProjectRollupReportPage({ searchParams }: { search
 
   const supabase = await createClient();
 
-  const [{ data: clients }, { data: allProjects }, { data: sites }, { data: engineers }] = await Promise.all([
+  const [{ data: clients }, { data: allProjects }, sites, { data: engineers }] = await Promise.all([
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("projects").select("id, name, client_id").order("name"),
-    supabase.from("sites").select("id, name").order("name"),
+    fetchAllSites(supabase),
     supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
   ]);
 
@@ -158,7 +159,7 @@ export default async function ProjectRollupReportPage({ searchParams }: { search
           </label>
           <select id="site_id" name="site_id" defaultValue={siteId} className="border-input h-9 rounded-md border bg-transparent px-3 text-sm">
             <option value="">All</option>
-            {(sites ?? []).map((s) => (
+            {sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>

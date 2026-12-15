@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { ArticleImage } from "@/components/help/article-image";
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
@@ -117,15 +118,7 @@ function ArticleView({
       <div className="flex flex-col gap-2 text-sm whitespace-pre-wrap">{article.body}</div>
       {images.length > 0 && (
         <div className="flex flex-col gap-3">
-          {images.map((img) =>
-            img.url ? (
-              <figure key={img.id} className="flex flex-col gap-1">
-                {/* eslint-disable-next-line @next/next/no-img-element -- signed Storage URL, not an optimizable static asset */}
-                <img src={img.url} alt={img.caption ?? article.title} className="max-w-full rounded-md border" />
-                {img.caption && <figcaption className="text-muted-foreground text-xs">{img.caption}</figcaption>}
-              </figure>
-            ) : null,
-          )}
+          {images.map((img) => (img.url ? <ArticleImage key={img.id} src={img.url} alt={img.caption ?? article.title} caption={img.caption} /> : null))}
         </div>
       )}
       {videoUrl && <video controls src={videoUrl} className="max-w-full rounded-md border" />}

@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { DamagedEquipmentManager } from "./damaged-equipment-manager";
 
 const PHOTO_SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -8,7 +9,7 @@ export default async function DamagedEquipmentPage() {
   const user = await getCurrentUser();
   const supabase = await createClient();
 
-  const [{ data: items, error }, { data: clients }, { data: sites }, { data: manufacturers }, { data: models }] = await Promise.all([
+  const [{ data: items, error }, { data: clients }, sites, { data: manufacturers }, { data: models }] = await Promise.all([
     supabase
       .from("damaged_equipment")
       .select(
@@ -17,7 +18,7 @@ export default async function DamagedEquipmentPage() {
       )
       .order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name").order("name"),
-    supabase.from("sites").select("id, name, client_id").order("name"),
+    fetchAllSites(supabase),
     supabase.from("stock_manufacturers").select("id, name").order("name"),
     supabase.from("stock_models").select("id, name, manufacturer_id, description").order("name"),
   ]);
@@ -47,7 +48,7 @@ export default async function DamagedEquipmentPage() {
       <DamagedEquipmentManager
         initialItems={itemsWithUrls}
         clients={clients ?? []}
-        sites={sites ?? []}
+        sites={sites}
         manufacturers={manufacturers ?? []}
         models={models ?? []}
         canDelete={user?.role === "superadmin" || user?.role === "manager"}

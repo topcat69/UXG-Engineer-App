@@ -1,13 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { ClientsManager } from "./clients-manager";
 
 export default async function ClientsPage() {
   const supabase = await createClient();
-  const { data: clients } = await supabase.from("clients").select("*").order("name");
-  const { data: sites } = await supabase.from("sites").select("client_id");
+  const [{ data: clients }, sites] = await Promise.all([
+    supabase.from("clients").select("*").order("name"),
+    fetchAllSites(supabase),
+  ]);
 
   const siteCounts = new Map<string, number>();
-  for (const s of sites ?? []) {
+  for (const s of sites) {
     siteCounts.set(s.client_id, (siteCounts.get(s.client_id) ?? 0) + 1);
   }
 
