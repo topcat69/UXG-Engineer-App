@@ -10,7 +10,16 @@ const nextConfig: NextConfig = {
   // copy pdfkit's whole package directory (including those .afm files)
   // into the standalone bundle verbatim, instead of trying to trace and
   // cherry-pick only the files a normal bundled dependency would need.
-  serverExternalPackages: ["pdfkit"],
+  // unzipper (an exceljs dependency, used for reading uploaded .xlsx
+  // files) has an optional S3 source path that does a top-level-ish
+  // `require('@aws-sdk/client-s3')` inside one of its functions — we
+  // never call that function (we only ever unzip local buffers, never
+  // read from S3), but Turbopack still tries to statically resolve it
+  // at build time and fails since that package isn't installed.
+  // Externalizing defers resolution to a real Node `require()` at
+  // runtime, which only happens if that S3 code path is ever actually
+  // invoked.
+  serverExternalPackages: ["pdfkit", "unzipper"],
   // Self-hosted Docker deploy (see Dockerfile/DEPLOYMENT.md): produces a
   // `.next/standalone` folder containing only the production server plus
   // the node_modules subset it actually needs, instead of requiring the
