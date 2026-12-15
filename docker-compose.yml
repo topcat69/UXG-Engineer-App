@@ -11,6 +11,14 @@
 
 services:
   app:
+    # Named explicitly, rather than left as the generic "app" default,
+    # because Caddy reverse-proxies to this container over caddy_shared
+    # — a network several other stacks' containers also join. A generic
+    # "app" collided with another stack's own "app" alias there and sent
+    # appsuite.uxglobal.co.uk's traffic to the wrong container after a
+    # redeploy. Service Desk/Checkly/DealTracker all avoid this the same
+    # way (see the Caddyfile).
+    container_name: uxg-engineer-app-app
     build:
       context: .
       args:

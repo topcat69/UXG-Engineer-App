@@ -16,7 +16,9 @@ www.appsuite.uxglobal.co.uk {
 }
 
 appsuite.uxglobal.co.uk {
-	reverse_proxy app:3000
+	# Named explicitly rather than the generic "app" — see
+	# docker-compose.yml's comment on the app service's container_name.
+	reverse_proxy uxg-engineer-app-app:3000
 }
 
 # Service Desk's own stack runs no Caddy of its own (see its
