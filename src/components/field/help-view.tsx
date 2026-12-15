@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useIsOnline } from "@/lib/offline/use-is-online";
+import { ArticleImage } from "@/components/help/article-image";
 
 type Category = { id: string; parent_id: string | null; name: string };
 type Article = { id: string; category_id: string; title: string; body: string; video_path: string | null };
@@ -108,13 +109,7 @@ export function HelpView({ onBack }: { onBack: () => void }) {
             <article key={article.id} className="flex flex-col gap-2">
               <h3 className="text-sm font-medium">{article.title}</h3>
               <p className="text-muted-foreground text-sm whitespace-pre-wrap">{article.body}</p>
-              {imagesOf(article.id).map(
-                (img) =>
-                  img.url && (
-                    // eslint-disable-next-line @next/next/no-img-element -- signed Storage URL, not an optimizable static asset
-                    <img key={img.id} src={img.url} alt={img.caption ?? article.title} className="max-w-full rounded-md border" />
-                  ),
-              )}
+              {imagesOf(article.id).map((img) => (img.url ? <ArticleImage key={img.id} src={img.url} alt={img.caption ?? article.title} caption={img.caption} /> : null))}
               {article.video_path && videoUrls.get(article.id) && (
                 <video controls src={videoUrls.get(article.id)!} className="max-w-full rounded-md border" />
               )}
