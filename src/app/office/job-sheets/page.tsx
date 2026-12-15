@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { humanize } from "@/lib/format/text";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { CreateJobSheetForm } from "./create-job-sheet-form";
 
 const PAGE_SIZE = 50;
@@ -16,7 +17,7 @@ const PAGE_SIZE = 50;
 export default async function JobSheetsPage() {
   const supabase = await createClient();
 
-  const [{ data: jobSheets, count, error }, { data: projects }, { data: sites }] = await Promise.all([
+  const [{ data: jobSheets, count, error }, { data: projects }, sites] = await Promise.all([
     supabase
       .from("job_sheets")
       .select(
@@ -28,7 +29,7 @@ export default async function JobSheetsPage() {
       .order("created_at", { ascending: false })
       .range(0, PAGE_SIZE - 1),
     supabase.from("projects").select("id, name, client_id, archived_at, client:clients(name)").order("name"),
-    supabase.from("sites").select("id, name, client_id").order("name"),
+    fetchAllSites(supabase),
   ]);
 
   if (error) {
@@ -49,7 +50,7 @@ export default async function JobSheetsPage() {
       </div>
 
       {/* New job sheets only get created against active projects, same reasoning as jobs/page.tsx's activeProjects. */}
-      <CreateJobSheetForm projects={(projects ?? []).filter((p) => !p.archived_at)} sites={sites ?? []} />
+      <CreateJobSheetForm projects={(projects ?? []).filter((p) => !p.archived_at)} sites={sites} />
 
       <Table>
         <TableHeader>

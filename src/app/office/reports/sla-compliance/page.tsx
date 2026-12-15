@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { StatTile } from "@/components/office/stat-tile";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { type SlaJobOutcome } from "@/lib/reports/sla-compliance";
 import {
   fetchSlaComplianceReportData,
@@ -60,10 +61,10 @@ export default async function SlaComplianceReportPage({ searchParams }: { search
 
   const supabase = await createClient();
 
-  const [result, { data: clients }, { data: sites }, { data: engineers }, { data: projects }] = await Promise.all([
+  const [result, { data: clients }, sites, { data: engineers }, { data: projects }] = await Promise.all([
     fetchSlaComplianceReportData(supabase, { dateFrom, dateTo, clientId, siteId, fixtureTypeId, reasonId, assignedTo, projectId, groupBy }),
     supabase.from("clients").select("id, name").order("name"),
-    supabase.from("sites").select("id, name, client_id").order("name"),
+    fetchAllSites(supabase),
     supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
     supabase.from("projects").select("id, name").order("name"),
   ]);
@@ -151,7 +152,7 @@ export default async function SlaComplianceReportPage({ searchParams }: { search
           </label>
           <select id="site_id" name="site_id" defaultValue={siteId} className="border-input h-9 rounded-md border bg-transparent px-3 text-sm">
             <option value="">All</option>
-            {(sites ?? []).map((s) => (
+            {sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>

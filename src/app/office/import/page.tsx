@@ -1,12 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { ImportWizard } from "./import-wizard";
 
 export default async function ImportPage() {
   const supabase = await createClient();
-  const [{ data: projects }, { data: clients }, { data: sites }] = await Promise.all([
+  const [{ data: projects }, { data: clients }, sites] = await Promise.all([
     supabase.from("projects").select("id, name, archived_at").order("name"),
     supabase.from("clients").select("id, name").order("name"),
-    supabase.from("sites").select("id"),
+    fetchAllSites(supabase),
   ]);
 
   return (
@@ -16,7 +17,7 @@ export default async function ImportPage() {
       <ImportWizard
         projects={(projects ?? []).filter((p) => !p.archived_at)}
         clients={clients ?? []}
-        allSiteIds={(sites ?? []).map((s) => s.id)}
+        allSiteIds={sites.map((s) => s.id)}
       />
     </div>
   );

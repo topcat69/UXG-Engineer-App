@@ -5,6 +5,7 @@ import SiteMap from "@/components/site-map-loader";
 import { createClient } from "@/lib/supabase/server";
 import { appBaseUrl } from "@/lib/app-url";
 import { isShareLinkValid } from "@/lib/share-links/validity";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { IssueForm } from "./issue-form";
 import { CancelJobButton } from "./cancel-job-button";
 import { DeleteJobButton } from "./delete-job-button";
@@ -46,7 +47,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     { data: templates },
     { data: engineers },
     { data: projects },
-    { data: allSites },
+    allSites,
     { data: jobSheet },
   ] = await Promise.all([
     supabase
@@ -73,7 +74,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     supabase.from("job_templates").select("id, name").order("name"),
     supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
     supabase.from("projects").select("id, name, client_id").order("name"),
-    supabase.from("sites").select("id, name, client_id").order("name"),
+    fetchAllSites(supabase),
     supabase.from("job_sheets").select("id, reference, status, po_number, job_description").eq("linked_job_id", id).maybeSingle(),
   ]);
 
@@ -188,7 +189,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             description={job.description}
             quickbooksNo={job.quickbooks_no}
             projects={projects ?? []}
-            sites={allSites ?? []}
+            sites={allSites}
           />
         </div>
         <div className="flex items-center gap-2">

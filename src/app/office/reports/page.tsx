@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
+import { fetchAllSites } from "@/lib/sites/fetch-all-sites";
 import { applyJobListFilters, hasAnyFilter, parseJobListFilters, type JobListSearchParams } from "@/lib/jobs/list-query";
 import { JOB_TYPES, JOB_TYPE_LABELS } from "@/lib/forms/job-form";
 import { humanize } from "@/lib/format/text";
@@ -62,14 +63,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   );
   if (clientSiteIds) query = query.in("site_id", clientSiteIds.length > 0 ? clientSiteIds : ["00000000-0000-0000-0000-000000000000"]);
 
-  const [{ data: jobs, count, error }, { data: projects }, { data: engineers }, { data: clients }, { data: sites }] =
-    await Promise.all([
-      query,
-      supabase.from("projects").select("id, name").order("name"),
-      supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
-      supabase.from("clients").select("id, name").order("name"),
-      supabase.from("sites").select("id, name, client_id").order("name"),
-    ]);
+  const [{ data: jobs, count, error }, { data: projects }, { data: engineers }, { data: clients }, sites] = await Promise.all([
+    query,
+    supabase.from("projects").select("id, name").order("name"),
+    supabase.from("users").select("id, name").in("role", ["engineer", "manager", "superadmin"]).eq("active", true).order("name"),
+    supabase.from("clients").select("id, name").order("name"),
+    fetchAllSites(supabase),
+  ]);
 
   if (error) {
     return <p className="text-destructive">Failed to load jobs: {error.message}</p>;
@@ -163,7 +163,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             className="border-input h-9 rounded-md border bg-transparent px-3 text-sm"
           >
             <option value="">All</option>
-            {(sites ?? []).map((s) => (
+            {sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
