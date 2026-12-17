@@ -26,19 +26,6 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-SSHD_SERVICE=""
-for svc in ssh sshd; do
-  if systemctl list-unit-files | grep -q "^${svc}\.service"; then
-    SSHD_SERVICE="$svc"
-    break
-  fi
-done
-if [ -z "$SSHD_SERVICE" ]; then
-  echo "Could not find an ssh/sshd systemd service. Aborting." >&2
-  exit 1
-fi
-echo "Using SSH service: $SSHD_SERVICE"
-
 echo "== installing ufw, fail2ban, unattended-upgrades =="
 apt-get update -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y ufw fail2ban unattended-upgrades
@@ -102,8 +89,16 @@ if ! sshd -t -f /etc/ssh/sshd_config.new; then
 fi
 
 mv /etc/ssh/sshd_config.new /etc/ssh/sshd_config
-systemctl restart "$SSHD_SERVICE"
-echo "sshd restarted with the hardened config."
+if systemctl restart ssh.service 2>/tmp/sshd-restart-err.log; then
+  echo "sshd restarted (ssh.service) with the hardened config."
+elif systemctl restart sshd.service 2>>/tmp/sshd-restart-err.log; then
+  echo "sshd restarted (sshd.service) with the hardened config."
+else
+  echo "Could not restart ssh.service or sshd.service:" >&2
+  cat /tmp/sshd-restart-err.log >&2
+  echo "sshd_config was already written, but NOT reloaded — the old config is still running. See the backup at /etc/ssh/sshd_config.pre-hardening.bak if you need to revert the file itself." >&2
+  exit 1
+fi
 echo "IMPORTANT: open a NEW terminal and confirm 'ssh root@<host>' with your key still works before closing this session."
 
 echo "== fail2ban =="
